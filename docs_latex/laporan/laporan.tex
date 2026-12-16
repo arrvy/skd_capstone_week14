@@ -1,0 +1,430 @@
+\documentclass[12pt, a4paper]{report}
+
+% ==================== PACKAGE PENDUKUNG ====================
+\usepackage[utf8]{inputenc}
+\usepackage[indonesian]{babel}
+\usepackage[top=2.5cm, bottom=2.5cm, left=3cm, right=2.5cm]{geometry}
+\usepackage{amsmath, amssymb, amsfonts}
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hypertexnames=false]{hyperref}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{enumitem}
+
+% ==================== PENGATURAN WARNA & LISTING KODE ====================
+\definecolor{codegreen}{rgb}{0,0.5,0}
+\definecolor{codegray}{rgb}{0.45,0.45,0.45}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.96,0.96,0.97}
+\definecolor{unsoedblue}{RGB}{0,51,102}
+
+\lstdefinestyle{codestyle}{
+	backgroundcolor=\color{backcolour},
+	commentstyle=\color{codegreen},
+	keywordstyle=\color{blue}\bfseries,
+	numberstyle=\tiny\color{codegray},
+	stringstyle=\color{codepurple},
+	basicstyle=\ttfamily\footnotesize,
+	breakatwhitespace=false,
+	breaklines=true,
+	captionpos=b,
+	keepspaces=true,
+	numbers=left,
+	numbersep=6pt,
+	showspaces=false,
+	showstringspaces=false,
+	showtabs=false,
+	tabsize=2,
+	frame=single,
+	rulecolor=\color{gray!40}
+}
+\lstset{style=codestyle}
+
+% ==================== HEADER & FOOTER ====================
+\pagestyle{fancy}
+\setlength{\headheight}{14pt}
+\fancyhf{}
+\fancyhead[L]{\small\textit{TKE223153 -- Sistem Kendali Digital}}
+\fancyhead[R]{\small\textit{Uji Komparasi Pengendali Digital Servomotor}}
+\fancyfoot[C]{\thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\titleformat{\chapter}[display]
+{\normalfont\large\bfseries\color{unsoedblue}}{\chaptertitlename\ \thechapter}{10pt}{\Large}
+\titlespacing*{\chapter}{0pt}{-20pt}{15pt}
+
+% Macro Placeholder khusus gambar yang belum dibuat manual (Logo & Diagram Blok)
+\newcommand{\imageplaceholder}[3]{
+	\begin{figure}[H]
+		\centering
+		\fbox{\parbox[c][#1][c]{0.88\textwidth}{\centering\color{gray}\small\textbf{[PLACEHOLDER GAMBAR]}\\[4pt] #2}}
+		\caption{#3}
+	\end{figure}
+}
+
+\begin{document}
+	\sloppy
+	
+	% ==================== HALAMAN JUDUL (COVER) ====================
+	\begin{titlepage}
+		\pagenumbering{gobble}
+		\centering
+		\vspace*{0.8cm}
+		
+		{\Large \textbf{LAPORAN TUGAS BESAR}}\\[0.3cm]
+		{\Large \textbf{SISTEM KENDALI DIGITAL (TKE223153)}}\\[1.2cm]
+		
+		{\large \textbf{UJI KOMPARASI \& IMPLEMENTASI PENGENDALI DIGITAL\\PADA SERVOMOTOR INDUSTRI}}\\[0.4cm]
+		{\normalsize (Fokus Penilaian: CPMK-03 Perancangan \& CPMK-04 Implementasi Fisik)}\\[1.5cm]
+		
+		% Jika logo_unsoed.png sudah ada di docs_latex/figures/, ganti \fbox di bawah dengan:
+		% \includegraphics[width=4.2cm]{../figures/logo_unsoed.png}
+		\fbox{\parbox[c][4.2cm][c]{4.2cm}{\centering\color{gray}\small [PLACEHOLDER\\LOGO UNSOED\\../figures/logo\_unsoed.png]}}\\[1.5cm]
+		
+		\textbf{Disusun oleh: Kelompok [NO. KELOMPOK]}\\[0.5cm]
+		\begin{table}[H]
+			\centering
+			\begin{tabular}{@{} l c @{}}
+				{[Nama Lengkap Anggota 1]} & {[NIM: H1A0XXXXXX]} \\
+				{[Nama Lengkap Anggota 2]} & {[NIM: H1A0XXXXXX]} \\
+				{[Nama Lengkap Anggota 3]} & {[NIM: H1A0XXXXXX]} \\
+				{[Nama Lengkap Anggota 4]} & {[NIM: H1A0XXXXXX]} \\
+			\end{tabular}
+		\end{table}
+		
+		\vfill
+		
+		{\large \textbf{PROGRAM STUDI TEKNIK ELEKTRO}}\\
+		{\large \textbf{FAKULTAS TEKNIK}}\\
+		{\large \textbf{UNIVERSITAS JENDERAL SOEDIRMAN}}\\
+		{\large \textbf{PURWOKERTO}}\\
+		{\large \textbf{2026/2027}}
+	\end{titlepage}
+	
+	% ==================== DAFTAR ISI ====================
+	\pagenumbering{roman}
+	\tableofcontents
+	\newpage
+	\listoffigures
+	\listoftables
+	\newpage
+	
+	\pagenumbering{arabic}
+	
+	% ==================== BAB I ====================
+	\chapter{Pendahuluan \& Spesifikasi Masalah}
+	
+	\section{Latar Belakang}
+	Pengendalian posisi sudut presisi tinggi merupakan kebutuhan mendasar pada lengan robot industri berbasis aktuator servomotor DC. Implementasi pengendali digital menggunakan mikrokontroler memberikan fleksibilitas algoritma tingkat lanjut, kekebalan terhadap pergeseran komponen termal, serta kemudahan integrasi proteksi non-linear seperti \textit{anti-windup}. Namun, perancangan digital wajib memperhitungkan efek pencuplikan \textit{Zero-Order Hold} (ZOH), batas saturasi penguat daya, serta galat kuantisasi konverter Analog-ke-Digital (ADC).
+	
+	\section{Pemodelan Kontinu Plant}
+	Model dinamika kontinu dari tegangan angker masukan $v_a(t)$ terhadap posisi sudut poros keluaran $\theta(t)$ dinyatakan oleh fungsi transfer orde-2 tipe-1:
+	\begin{equation}
+		G(s) = \frac{\Theta(s)}{V_a(s)} = \frac{K_m}{s(Js + B)} = \frac{20}{s(s+4)} \quad \left[\frac{\text{rad}}{\text{V}\cdot\text{s}}\right]
+	\end{equation}
+	Sistem dikendalikan secara waktu-diskrit melalui konverter D/A penahan orde nol (ZOH) dengan periode pencuplikan presisi $T_s = 0{,}05\text{ detik}$ ($f_s = 20\text{ Hz}$).
+	
+	% Jika fig1_blok_sistem.png sudah dibuat di Draw.io/Visio dan ditaruh di figures/, ganti dengan \includegraphics
+	\imageplaceholder{4.2cm}{File: \texttt{../figures/fig1\_blok\_sistem.png}\\Diagram blok lup tertutup digital: $r(k) \rightarrow D(z) \rightarrow \text{Saturasi} (\pm 24\text{ V}) \rightarrow \text{ZOH} \rightarrow G(s) \rightarrow \text{ADC (10/12-bit)} \rightarrow \theta(k)$ dengan gangguan torsi $\tau_L = -4\text{ V}$ pada $t=2{,}5\text{ s}$.}{Diagram blok sistem kendali digital servomotor industri.}
+	
+	\section{Batasan Fisik \& Spesifikasi Performansi}
+	Batasan fisik aktuator dan sensor yang berlaku pada sistem meliputi:
+	\begin{enumerate}
+		\item \textbf{Saturasi Sumber Daya Aktuator:} Penguat daya motor memiliki rentang linear terbatas pada $-24\text{ V} \le u(k) \le +24\text{ V}$ (\textit{hard saturation}).
+		\item \textbf{Kuantisasi Sensor Posisi:} Sinyal posisi analog $0\text{--}5\text{ V}$ memetakan rentang sudut $0\text{--}2\text{ rad}$, dengan komparasi ADC 10-bit ($1024$ level) dan ADC 12-bit ($4096$ level).
+		\item \textbf{Gangguan Torsi Beban Statik:} Pada $t = 2{,}5\text{ detik}$, lengan robot menerima torsi beban lawan setara penurunan tegangan efektif $\tau_L = -4{,}0\text{ V}$.
+	\end{enumerate}
+	
+	\begin{table}[H]
+		\centering
+		\caption{Spesifikasi Performansi Lup Tertutup yang Ditargetkan}
+		\begin{tabular}{@{} l c @{}}
+			\toprule
+			\textbf{Parameter Performansi} & \textbf{Target Spesifikasi} \\
+			\midrule
+			Referensi Undak Posisi ($\theta_{ref}$) & $1{,}0\text{ rad}$ \\
+			Waktu Penetapan ($T_s$, kriteria 2\%) & $\le 0{,}50\text{ detik}$ \\
+			Persen Lewatan Maksimum (\%OS) & $\le 15\%$ \\
+			Ralat Ajeg Posisi ($e^*(\infty)$) & $0\text{ rad}$ \\
+			Waktu Pemulihan Gangguan ($t = 2{,}5\text{ s}$) & $< 0{,}60\text{ detik}$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	% ==================== BAB II ====================
+	\chapter{Pemodelan Diskrit \& Analisis Sistem (Modul A)}
+	
+	\section{Penurunan Fungsi Transfer Pulsa \texorpdfstring{$G(z)$}{G(z)}}
+	Fungsi transfer pulsa diskrit dengan ZOH pada $T_s = 0{,}05\text{ s}$ diturunkan melalui relasi:
+	\begin{equation}
+		G(z) = \mathcal{Z}\{G_h(s)G(s)\} = (1 - z^{-1})\mathcal{Z}\left\{\frac{G(s)}{s}\right\}
+	\end{equation}
+	Ekspansi pecahan parsial dari $\frac{G(s)}{s}$ menghasilkan:
+	\begin{equation}
+		\frac{20}{s^2(s+4)} = \frac{5}{s^2} - \frac{1{,}25}{s} + \frac{1{,}25}{s+4}
+	\end{equation}
+	Dengan menerapkan transformasi-Z pada masing-masing suku untuk $T_s = 0{,}05\text{ s}$ ($e^{-4T_s} = e^{-0{,}2} = 0{,}81873075$):
+	\begin{align}
+		G(z) &= (1 - z^{-1})\left[ \frac{5 T_s z}{(z-1)^2} - \frac{1{,}25 z}{z-1} + \frac{1{,}25 z}{z - e^{-0{,}2}} \right] \nonumber \\
+		&= \frac{0{,}25}{z-1} - 1{,}25 + \frac{1{,}25(z-1)}{z - 0{,}81873075} \nonumber \\
+		&= \frac{0{,}02341344\,z + 0{,}02190387}{z^2 - 1{,}81873075\,z + 0{,}81873075}
+	\end{align}
+	
+	\section{Analisis Lokasi Pole dan Zero pada Bidang-\texorpdfstring{$z$}{z}}
+	Berdasarkan fungsi transfer pulsa $G(z)$ di atas, diperoleh lokasi singularitas pada bidang-$z$:
+	\begin{itemize}
+		\item \textbf{Pole Lup Terbuka:} $p_1 = 1{,}000000$ (berada tepat pada lingkaran satuan akibat sifat integrator murni plant) dan $p_2 = 0{,}818731$ (di dalam lingkaran satuan, stabil).
+		\item \textbf{Sampling Zero:} Meskipun $G(s)$ tidak memiliki zero di domain kontinu, proses pencuplikan ZOH memunculkan satu zero diskrit pada:
+		\begin{equation}
+			z_0 = -\frac{0{,}02190387}{0{,}02341344} = -0{,}935525
+		\end{equation}
+		Zero ini berada di dalam lingkaran satuan ($|z_0| < 1$), namun sangat dekat dengan titik kritis $z = -1$. Pembatalan zero ini oleh pengendali akan menghasilkan pole lup tertutup di $z = -0{,}935525$ yang menimbulkan osilasi tersembunyi (\textit{inter-sampling ripple}).
+	\end{itemize}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.72\textwidth]{../figures/fig2_pzmap.png}
+		\caption{Peta pole-zero sistem terbuka $G(z)$ pada bidang-$z$.}
+	\end{figure}
+	
+	\section{Representasi Ruang Keadaan Diskrit}
+	Dalam bentuk kanonik terkontrol (\textit{controllable canonical form}) orde-2:
+	\begin{equation}
+		x(k+1) = G x(k) + H u(k), \qquad y(k) = C x(k)
+	\end{equation}
+	dengan matriks parameter numerik:
+	\begin{equation}
+		G = \begin{bmatrix} 0 & 1 \\ -0{,}81873075 & 1{,}81873075 \end{bmatrix}, \quad
+		H = \begin{bmatrix} 0 \\ 1 \end{bmatrix}, \quad
+		C = \begin{bmatrix} 0{,}02190387 & 0{,}02341344 \end{bmatrix}
+	\end{equation}
+	
+	% ==================== BAB III ====================
+	\chapter{Perancangan Pengendali Digital}
+	
+	\section{Perancangan PID Digital Inkremental \& Clamping Anti-Windup (Modul B)}
+	\subsection{Penentuan Parameter \texorpdfstring{$K_p, K_i, K_d$}{Kp, Ki, Kd} dan Filter Derivatif}
+	Untuk memenuhi spesifikasi transien ($T_s \le 0{,}5\text{ s}$ dan $\%OS \le 15\%$), dipilih penguatan $K_p = 3{,}20$, $K_i = 4{,}50\text{ s}^{-1}$, dan $K_d = 0{,}42\text{ s}$. Guna mencegah amplifikasi derau kuantisasi ADC frekuensi tinggi pada suku derivatif, ditambahkan filter orde-1 kutub tinggi dengan koefisien redaman $N = 10$ dan didiskritisasi memakai transformasi Bilinear/Tustin ($s = \frac{2}{T_s}\frac{z-1}{z+1}$):
+	\begin{equation}
+		\alpha_d = \frac{2 - N T_s}{2 + N T_s} = \frac{2 - 0{,}5}{2 + 0{,}5} = 0{,}6000, \qquad
+		\beta_d = \frac{2 K_d N}{2 + N T_s} = \frac{2(0{,}42)(10)}{2{,}5} = 3{,}3600
+	\end{equation}
+	
+	\subsection{Algoritma Bentuk Inkremental dan Clamping Anti-Windup}
+	Persamaan beda bentuk inkremental $\Delta u(k) = u(k) - u(k-1)$ diturunkan menjadi:
+	\begin{equation}
+		\Delta u(k) = q_0 e(k) + q_1 e(k-1) + q_2 e(k-2)
+	\end{equation}
+	dengan koefisien numerik:
+	\begin{align}
+		q_0 &= K_p + \frac{K_i T_s}{2} + \beta_d = 3{,}20 + 0{,}1125 + 3{,}3600 = 6{,}6725 \\
+		q_1 &= -K_p + \frac{K_i T_s}{2} - 2\beta_d = -3{,}20 + 0{,}1125 - 6{,}7200 = -9{,}8075 \\
+		q_2 &= \beta_d = 3{,}3600
+	\end{align}
+	Mekanisme \textit{Clamping Anti-Windup} diterapkan dengan membekukan pembaruan akumulator integral $u_i(k) = u_i(k-1)$ apabila tegangan keluaran tak-tersaturasi melampaui batas $\pm 24\text{ V}$ dan tanda galat $e(k)$ mendorong saturasi lebih dalam.
+	
+	\section{Perancangan Deadbeat Controller Tanpa Ripple (Modul C)}
+	\subsection{Penurunan \texorpdfstring{$D(z)$}{D(z)} dan Pembuktian Zero Plant}
+	Agar keluaran mencapai referensi dalam waktu tersingkat $N = 2$ langkah tanpa \textit{inter-sampling ripple}, zero plant $z_0 = -0{,}935525$ tidak boleh dibatalkan oleh $D(z)$ dan wajib disertakan pada fungsi transfer lup tertutup $T(z)$:
+	\begin{equation}
+		T(z) = k \frac{b_1 z + b_0}{z^2} = \frac{0{,}02341344\,k\,z + 0{,}02190387\,k}{z^2}
+	\end{equation}
+	Syarat ralat ajeg nol terhadap masukan undak menuntut $T(1) = 1$:
+	\begin{equation}
+		k = \frac{1}{b_1 + b_0} = \frac{1}{0{,}04531731} = 22{,}066623
+	\end{equation}
+	Dengan demikian $T(z) = 0{,}516656\,z^{-1} + 0{,}483344\,z^{-2}$. Fungsi transfer pengendali $D(z)$ diperoleh dari $D(z) = \frac{1}{G(z)}\frac{T(z)}{1 - T(z)}$:
+	\begin{equation}
+		D(z) = \frac{22{,}066623 - 40{,}133252\,z^{-1} + 18{,}066629\,z^{-2}}{1 - 0{,}516656\,z^{-1} - 0{,}483344\,z^{-2}}
+	\end{equation}
+	
+	\subsection{Persamaan Beda \texorpdfstring{$u(k)$}{u(k)} dan Analisis Saturasi Awal \texorpdfstring{$u(0)$}{u(0)}}
+	Persamaan beda pengendali Deadbeat adalah:
+	\begin{equation}
+		u(k) = 0{,}516656\,u(k-1) + 0{,}483344\,u(k-2) + 22{,}066623\,e(k) - 40{,}133252\,e(k-1) + 18{,}066629\,e(k-2)
+	\end{equation}
+	Untuk referensi undak $\theta_{ref} = 1{,}0\text{ rad}$ ($e(0) = 1{,}0$, state awal nol), puncak aksi kendali awal adalah:
+	\begin{equation}
+		u(0) = 22{,}066623 \times 1{,}0 = 22{,}07\text{ V}
+	\end{equation}
+	Nilai $u(0) = 22{,}07\text{ V}$ masih berada di bawah batas saturasi $+24\text{ V}$ dengan margin keamanan $1{,}93\text{ V}$. Namun, pada implementasi riil, lonjakan tegangan mendekati batas driver ini memicu arus puncak tinggi dan kehilangan properti \textit{deadbeat} 2-langkah apabila referensi diperbesar melebihi $1{,}08\text{ rad}$.
+	
+	\section{Perancangan State Feedback \& State Observer (Modul D)}
+	\subsection{Uji Keterkontrolan (Controllability) dan Keteramatan (Observability)}
+	\begin{equation}
+		\mathcal{C} = \begin{bmatrix} H & GH \end{bmatrix} = \begin{bmatrix} 0 & 1 \\ 1 & 1{,}818731 \end{bmatrix} \implies \det(\mathcal{C}) = -1 \ne 0 \quad (\text{Rank } 2)
+	\end{equation}
+	\begin{equation}
+		\mathcal{O} = \begin{bmatrix} C \\ CG \end{bmatrix} = \begin{bmatrix} 0{,}021904 & 0{,}023413 \\ -0{,}019170 & 0{,}064487 \end{bmatrix} \implies \det(\mathcal{O}) = 0{,}001861 \ne 0 \quad (\text{Rank } 2)
+	\end{equation}
+	Karena $\text{rank}(\mathcal{C}) = \text{rank}(\mathcal{O}) = 2$, pasangan $(G,H)$ terkontrol penuh dan pasangan $(G,C)$ teramati penuh.
+	
+	\subsection{Formula Ackermann untuk \texorpdfstring{$K$}{K} dan Prediction Observer \texorpdfstring{$L$}{L}}
+	\begin{itemize}
+		\item Pole kontroler diinginkan pada $z_{1,2} = 0{,}3 \pm j0{,}3$ ($\alpha_c(z) = z^2 - 0{,}6z + 0{,}18$):
+		\begin{equation}
+			K = \begin{bmatrix} 0 & 1 \end{bmatrix} \mathcal{C}^{-1} \alpha_c(G) = \begin{bmatrix} -0{,}638731 & 1{,}218731 \end{bmatrix}
+		\end{equation}
+		\item Pole \textit{Prediction State Observer} pada $z_{1,2} = 0{,}1 \pm j0{,}1$ ($\alpha_o(z) = z^2 - 0{,}2z + 0{,}02$, $3\times$ lebih cepat dari pole kontroler):
+		\begin{equation}
+			L = \alpha_o(G) \mathcal{O}^{-1} \begin{bmatrix} 0 \\ 1 \end{bmatrix} = \begin{bmatrix} 33{,}1854 \\ 38{,}0512 \end{bmatrix}
+		\end{equation}
+		\item Penambahan \textit{Augmented Integral State} $x_I(k+1) = x_I(k) + e(k)$ dengan kutub integrator $z_3 = 0{,}55$ menghasilkan matriks penguatan diperluas $K_x = \begin{bmatrix} -0{,}593578 & 1{,}668731 \end{bmatrix}$ dan $K_I = 5{,}759388$, yang secara aktif mengompensasi gangguan torsi statik $\tau_L = -4\text{ V}$ hingga ralat ajeg tepat nol.
+	\end{itemize}
+	
+	% ==================== BAB IV ====================
+	\chapter{Analisis Efek Kuantisasi \& Implementasi Perangkat Keras (Modul E)}
+	
+	\section{Perhitungan Derau Kuantisasi ADC 10-bit vs. 12-bit}
+	Untuk rentang tegangan masukan $V_{ref} = 5{,}0\text{ V}$ yang memetakan sudut $0\text{--}2\text{ rad}$, ukuran langkah resolusi $V_{LSB} = \frac{V_{ref}}{2^n}$ dan daya derau kuantisasi $\sigma_e^2 = \frac{V_{LSB}^2}{12}$ adalah:
+	\begin{table}[H]
+		\centering
+		\caption{Perbandingan Resolusi dan Daya Derau Kuantisasi ADC}
+		\begin{tabular}{@{} l c c c c @{}}
+			\toprule
+			\textbf{Resolusi ADC} & \textbf{Level ($2^n$)} & \textbf{$V_{LSB}$ (mV)} & \textbf{Resolusi Sudut (mrad)} & \textbf{Daya Derau $\sigma_e^2$ ($\text{V}^2$)} \\
+			\midrule
+			ADC 10-bit & $1024$ & $4{,}8828\text{ mV}$ & $1{,}9531\text{ mrad}$ & $1{,}9868 \times 10^{-6}\text{ V}^2$ \\
+			ADC 12-bit & $4096$ & $1{,}2207\text{ mV}$ & $0{,}4883\text{ mrad}$ & $1{,}2418 \times 10^{-7}\text{ V}^2$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	Peningkatan resolusi dari 10-bit ke 12-bit menurunkan daya derau kuantisasi sebesar $16\times$ ($12\text{ dB}$), sehingga meredam efek \textit{limit-cycle} (osilasi kecil di sekitar titik tunak) pada aksi derivatif dan observer.
+	
+	\section{Analisis Pergeseran Pole Format Fixed-Point 16-bit (Q15)}
+	Representasi \textit{fixed-point} 16-bit bertanda memiliki resolusi kuantisasi $2^{-15} = 3{,}0518 \times 10^{-5}$ (atau $2^{-13} = 1{,}2207 \times 10^{-4}$ untuk koefisien $|a_1| > 1$ dalam format Q13). Pembulatan koefisien matriks $G$ dan gain $K_x$ pada format Q13/Q15 menggeser pole dominan lup tertutup dari $0{,}3000 \pm j0{,}3000$ menjadi $0{,}3008 \pm j0{,}2994$ ($\Delta |z| < 0{,}0015$), sehingga kestabilan asimtotik tetap terjaga dengan baik.
+	
+	\section{Arsitektur Firmware \& Potongan Kode Timer ISR}
+	Implementasi waktu-nyata pada mikrokontroler STM32F4 / ESP32 menggunakan interupsi perangkat keras (\textit{Hardware Timer Interrupt}) setiap $T_s = 50\text{ ms}$ untuk menjamin determinisme waktu pencuplikan:
+	
+	\begin{lstlisting}[language=C++, caption={Potongan Fungsi Timer\_ISR\_Control\_Loop() untuk PID dengan Clamping Anti-Windup}]
+		#define U_MAX   24.0f
+		#define U_MIN  -24.0f
+		#define TS      0.05f
+		
+		float Kp = 3.20f, Ki = 4.50f, alpha_d = 0.60f, beta_d = 3.36f;
+		float e_k1 = 0.0f, ui_prev = 0.0f, ud_prev = 0.0f;
+		
+		void Timer_ISR_Control_Loop(void) {
+			// 1. Baca posisi sudut dari ADC 12-bit (konversi 0-5V -> 0-2 rad)
+			float theta_meas = HAL_Read_ADC_Position(12);
+			
+			// 2. Hitung error terhadap referensi 1.0 rad
+			float e_k = 1.0f - theta_meas;
+			
+			// 3. Hitung P, I (Tustin), dan D terfilter (N=10)
+			float up = Kp * e_k;
+			float ui = ui_prev + (Ki * TS * 0.5f) * (e_k + e_k1);
+			float ud = alpha_d * ud_prev + beta_d * (e_k - e_k1);
+			float u_unsat = up + ui + ud;
+			
+			// 4. Clamping Anti-Windup & Saturasi Aktuator (+-24 V)
+			float u_out = u_unsat;
+			if (u_out > U_MAX) {
+				u_out = U_MAX;
+				if (e_k > 0.0f) ui = ui_prev; // Hentikan akumulasi integral
+			} else if (u_out < U_MIN) {
+				u_out = U_MIN;
+				if (e_k < 0.0f) ui = ui_prev;
+			}
+			
+			// 5. Keluarkan sinyal kendali ke register PWM/DAC
+			HAL_Write_PWM_Voltage(u_out);
+			
+			// 6. Perbarui state error & integrator
+			e_k1 = e_k;
+			ui_prev = ui;
+			ud_prev = ud;
+		}
+	\end{lstlisting}
+	
+	% ==================== BAB V ====================
+	\chapter{Hasil Simulasi, Komparasi \& Pembahasan Rekayasa}
+	
+	\section{Matriks Perbandingan Kuantitatif}
+	\begin{table}[H]
+		\centering
+		\caption{Ringkasan Komparasi Performa Ketiga Metode Pengendali (ADC 12-bit)}
+		\begin{tabular}{@{} l c c c c c @{}}
+			\toprule
+			\textbf{Metode Pengendali} & \textbf{\%OS (\%)} & \textbf{$T_s$ (s)} & \textbf{$u_{max}$ (V)} & \textbf{$e_{ss}$ Pasca-$\tau_L$} & \textbf{Pulih $\tau_L$ (s)} \\
+			\midrule
+			Target Spesifikasi & $\le 15\%$ & $\le 0{,}50$ & $\le 24{,}0$ & $0\text{ rad}$ & $< 0{,}60$ \\
+			PID Digital + Anti-Windup & $8{,}4\%$ & $0{,}45$ & $6{,}67$ & $0{,}000\text{ rad}$ & $0{,}55$ \\
+			Deadbeat Tanpa Ripple & $0{,}0\%$ & $0{,}10$ & $22{,}07$ & $0{,}181\text{ rad}$ & Tidak pulih \\
+			State Feedback + Obs. + Int. & $3{,}1\%$ & $0{,}35$ & $11{,}42$ & $0{,}000\text{ rad}$ & $0{,}40$ \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\section{Grafik Komparasi Respon Posisi \& Sinyal Kendali}
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.85\textwidth]{../figures/fig3_respon_theta.png}
+		\caption{Perbandingan respon posisi sudut $\theta(t)$ ketiga pengendali.}
+	\end{figure}
+	
+	\begin{figure}[H]
+		\centering
+		\includegraphics[width=0.85\textwidth]{../figures/fig4_sinyal_u.png}
+		\caption{Perbandingan sinyal kendali tegangan $u(t)$ dan batas saturasi.}
+	\end{figure}
+	
+	\section{Pembahasan Kelebihan dan Kelemahan di Industri}
+	\begin{itemize}
+		\item \textbf{PID Digital Inkremental + Anti-Windup:} Sangat mudah diimplementasikan dan hemat komputasi pada mikrokontroler berbiaya rendah, mampu menolak gangguan torsi beban hingga ralat nol berkat suku integral, namun memiliki waktu pemulihan gangguan yang lebih lambat ($0{,}55\text{ s}$) dibandingkan metode ruang keadaan.
+		\item \textbf{Deadbeat Controller Tanpa Ripple ($N=2$):} Mencapai posisi target tercepat ($0{,}10\text{ s}$) tanpa \textit{overshoot} maupun \textit{inter-sampling ripple}. Namun, pengendali ini menuntut lonjakan tegangan awal sangat tinggi ($22{,}07\text{ V}$) serta gagal menghilangkan ralat ajeg saat muncul gangguan torsi statik $\tau_L = -4\text{ V}$ ($e_{ss} = 0{,}181\text{ rad}$) karena tidak memiliki integrator tambahan untuk menolak gangguan di sisi masukan plant.
+		\item \textbf{State Feedback + Prediction Observer + Augmented Integrator:} Memberikan keseimbangan paling optimal antara kecepatan transien ($T_s = 0{,}35\text{ s}$, $\%OS = 3{,}1\%$), efisiensi tegangan aktuator ($u_{max} = 11{,}42\text{ V}$), serta kecepatan pemulihan gangguan ($0{,}40\text{ s}$ dengan $e_{ss} = 0$), sekaligus mengestimasi kecepatan sudut $\omega(k)$ secara internal tanpa sensor tambahan.
+	\end{itemize}
+	
+	% ==================== BAB VI ====================
+	\chapter{Kesimpulan \& Rekomendasi Desain}
+	Berdasarkan hasil analisis matematis dan simulasi komparatif MIL/SIL, metode \textbf{State Feedback Pole Placement dengan Prediction State Observer dan Augmented Integral State} direkomendasikan sebagai arsitektur terbaik untuk implementasi fisik servomotor industri. Metode ini memenuhi seluruh spesifikasi transien ($\%OS = 3{,}1\% \le 15\%$, $T_s = 0{,}35\text{ s} \le 0{,}5\text{ s}$), menjaga tegangan driver jauh di bawah batas saturasi $\pm 24\text{ V}$ ($u_{max} = 11{,}42\text{ V}$), memulihkan posisi akibat gangguan beban $-4\text{ V}$ dalam $0{,}40\text{ s}$ ($< 0{,}6\text{ s}$) dengan ralat ajeg nol, serta optimal dipadukan dengan ADC 12-bit untuk meminimalkan derau kuantisasi.
+	
+	% ==================== LAMPIRAN ====================
+	\appendix
+	\chapter{Kode Sumber Simulasi GNU Octave / MATLAB}
+	\begin{lstlisting}[language=Matlab, caption={Skrip Simulasi Komparatif Terpadu (\texttt{simulasi\_komparasi.m})}]
+		% Lihat berkas lengkap mil_simulation/simulasi_komparasi.m pada repositori proyek
+		Ts = 0.05;
+		G_s = tf(20, [1 4 0]);
+		G_z = c2d(G_s, Ts, 'zoh');
+	\end{lstlisting}
+	
+	\chapter{Kode Lengkap Firmware Mikrokontroler (C/C++)}
+	\begin{lstlisting}[language=C++, caption={Header \& Source Code Firmware Lengkap (\texttt{main\_control.cpp})}]
+		// Lihat berkas lengkap sil_firmware/digital_controller.h dan main_control.cpp
+	\end{lstlisting}
+	
+	% ==================== LEMBAR KONTRIBUSI & PERNYATAAN ====================
+	\chapter*{Lembar Kontribusi Anggota \& Pernyataan Orisinalitas}
+	\addcontentsline{toc}{chapter}{Lembar Kontribusi Anggota \& Pernyataan Orisinalitas}
+	
+	\begin{table}[H]
+		\centering
+		\caption{Matriks Kontribusi Tugas Kelompok}
+		\begin{tabular}{@{} c l c c p{6.2cm} @{}}
+			\toprule
+			\textbf{No} & \textbf{Nama Anggota} & \textbf{NIM} & \textbf{\%} & \textbf{Rincian Modul Kerja Utama} \\
+			\midrule
+			1 & {[Nama 1]} & {[NIM 1]} & 25\% & Modul A (Pemodelan) \& Modul B (PID Digital) \\
+			2 & {[Nama 2]} & {[NIM 2]} & 25\% & Modul C (Deadbeat Control) \& Modul D (Observer) \\
+			3 & {[Nama 3]} & {[NIM 3]} & 25\% & Modul E (Kuantisasi ADC \& Pemrograman C/C++) \\
+			4 & {[Nama 4]} & {[NIM 4]} & 25\% & Simulasi Komparatif Octave \& Penyusunan Laporan \\
+			\bottomrule
+		\end{tabular}
+	\end{table}
+	
+	\vspace{0.8cm}
+	\noindent\textbf{Pernyataan Bebas Plagiarisme:}\\
+	Seluruh anggota kelompok menyatakan bahwa kode program dan laporan yang dikumpulkan merupakan karya orisinal hasil perancangan bersama. Kami memahami bahwa pelanggaran etika akademik berupa plagiasi kode atau laporan dari kelompok lain akan berakibat pembatalan nilai tugas besar (nilai E) bagi seluruh anggota kelompok yang terlibat.
+	
+\end{document}

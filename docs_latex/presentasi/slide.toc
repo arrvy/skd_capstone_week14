@@ -1,0 +1,7 @@
+\babel@toc {indonesian}{}\relax 
+\beamer@sectionintoc {1}{Pendahuluan \& Spesifikasi}{3}{0}{1}
+\beamer@sectionintoc {2}{Pemodelan Diskrit (Modul A)}{4}{0}{2}
+\beamer@sectionintoc {3}{Perancangan Pengendali}{5}{0}{3}
+\beamer@sectionintoc {4}{Kuantisasi \& Implementasi MCU}{8}{0}{4}
+\beamer@sectionintoc {5}{Hasil Simulasi \& Komparasi}{9}{0}{5}
+\beamer@sectionintoc {6}{Kesimpulan}{11}{0}{6}

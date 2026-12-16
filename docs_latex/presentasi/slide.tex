@@ -1,0 +1,233 @@
+\documentclass[aspectratio=169, 10pt]{beamer}
+
+% ==================== TEMA & WARNA ====================
+\usetheme{Madrid}
+\usecolortheme{default}
+
+\definecolor{unsoedblue}{RGB}{0,51,102}
+\setbeamercolor{structure}{fg=unsoedblue}
+\setbeamercolor{palette primary}{bg=unsoedblue, fg=white}
+\setbeamercolor{palette secondary}{bg=unsoedblue!85, fg=white}
+\setbeamercolor{palette tertiary}{bg=unsoedblue!70, fg=white}
+\setbeamercolor{title}{fg=white, bg=unsoedblue}
+\setbeamercolor{block title}{bg=unsoedblue, fg=white}
+
+% ==================== PACKAGE PENDUKUNG ====================
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[indonesian]{babel}
+\usepackage{amsmath, amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{xcolor}
+
+% ==================== IDENTITAS PRESENTASI ====================
+\title[TKE223153 -- Kendali Digital]{Uji Komparasi \& Implementasi Pengendali Digital pada Servomotor Industri}
+\subtitle{Capstone Mini-Project -- CPMK-03 \& CPMK-04 (Framework MIL/SIL/XIL)}
+\author[Kelompok X]{
+	{[Nama 1]} ({[NIM 1]}) \and {[Nama 2]} ({[NIM 2]}) \texorpdfstring{\\}{, }
+	{[Nama 3]} ({[NIM 3]}) \and {[Nama 4]} ({[NIM 4]})
+}
+\institute[TE UNSOED]{Jurusan Teknik Elektro, Fakultas Teknik \texorpdfstring{\\}{ -- }Universitas Jenderal Soedirman}
+\date{Minggu ke-15 -- Semester Ganjil 2026/2027}
+
+\begin{document}
+	
+	% ==================== SLIDE 1: COVER ====================
+	\begin{frame}
+		\titlepage
+	\end{frame}
+	
+	% ==================== SLIDE 2: OUTLINE ====================
+	\begin{frame}{Agenda Paparan (10 Menit)}
+		\tableofcontents
+	\end{frame}
+	
+	% ==================== SLIDE 3: SPESIFIKASI SISTEM ====================
+	\section{Pendahuluan \& Spesifikasi}
+	\begin{frame}{Deskripsi Plant \& Spesifikasi Performansi}
+		\begin{columns}
+			\begin{column}{0.52\textwidth}
+				\begin{block}{Model Kontinu Servomotor DC}
+					$$G(s) = \frac{\Theta(s)}{V_a(s)} = \frac{20}{s(s+4)}, \quad T_s = 0{,}05\text{ s}$$
+				\end{block}
+				\vspace{0.2cm}
+				\textbf{Batasan Fisik:}
+				\begin{itemize}
+					\item Saturasi aktuator: $-24\text{ V} \le u(k) \le +24\text{ V}$
+					\item ADC posisi ($0\text{--}2\text{ rad}$): 10-bit vs. 12-bit
+					\item Gangguan beban: $\tau_L = -4{,}0\text{ V}$ pada $t = 2{,}5\text{ s}$
+				\end{itemize}
+			\end{column}
+			\begin{column}{0.45\textwidth}
+				\begin{block}{Target Spesifikasi Lup Tertutup}
+					\begin{itemize}
+						\item $\theta_{ref} = 1{,}0\text{ rad}$ (undak)
+						\item Settling time $T_s \le 0{,}50\text{ s}$ (2\%)
+						\item Overshoot $\%OS \le 15\%$
+						\item Ralat ajeg $e^*(\infty) = 0$
+						\item Pemulihan gangguan $< 0{,}60\text{ s}$
+					\end{itemize}
+				\end{block}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	% ==================== SLIDE 4: MODUL A ====================
+	\section{Pemodelan Diskrit (Modul A)}
+	\begin{frame}{Modul A: Diskritisasi ZOH \& State-Space}
+		\begin{columns}
+			\begin{column}{0.56\textwidth}
+				\textbf{Fungsi Transfer Diskrit ($T_s = 0{,}05\text{ s}$):}
+				$$G(z) = \frac{0{,}023413\,z + 0{,}021904}{z^2 - 1{,}818731\,z + 0{,}818731}$$
+				\vspace{0.15cm}
+				\textbf{Sampling Zero:} $z_0 = -0{,}935525$ (di dalam lingkaran satuan, wajib dipertahankan agar bebas ripple).\\[0.2cm]
+				\textbf{State-Space Kanonik Terkontrol:}
+				$$G = \begin{bmatrix} 0 & 1 \\ -0{,}818731 & 1{,}818731 \end{bmatrix}, \quad H = \begin{bmatrix} 0 \\ 1 \end{bmatrix}$$
+			\end{column}
+			\begin{column}{0.41\textwidth}
+				\centering
+				\includegraphics[width=\linewidth, height=4.4cm, keepaspectratio]{../figures/fig2_pzmap.png}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	% ==================== SLIDE 5: MODUL B ====================
+	\section{Perancangan Pengendali}
+	\begin{frame}{Modul B: PID Digital Inkremental \& Anti-Windup}
+		\begin{itemize}
+			\item Diskritisasi Tustin dengan filter diferensial orde-1 ($N = 10$, $\alpha_d = 0{,}60$, $\beta_d = 3{,}36$).
+			\item Parameter hasil tuning: $K_p = 3{,}20$, $K_i = 4{,}50\text{ s}^{-1}$, $K_d = 0{,}42\text{ s}$.
+			\item \textbf{Persamaan Inkremental:}
+			$$\Delta u(k) = 6{,}6725\,e(k) - 9{,}8075\,e(k-1) + 3{,}3600\,e(k-2)$$
+			\item \textbf{Clamping Anti-Windup:} Menghentikan akumulasi integral saat tegangan mencapai batas $\pm 24\text{ V}$ dan error mendorong saturasi.
+		\end{itemize}
+	\end{frame}
+	
+	% ==================== SLIDE 6: MODUL C ====================
+	\begin{frame}{Modul C: Deadbeat Controller Tanpa Ripple}
+		\begin{columns}
+			\begin{column}{0.56\textwidth}
+				\begin{itemize}
+					\item Keluaran mencapai target dalam $N = 2$ langkah ($k = 22{,}0666$).
+					\item Zero $z_0 = -0{,}9355$ dipertahankan pada $T(z)$ untuk mencegah \textit{inter-sampling ripple}.
+					\item \textbf{Nilai Puncak Awal:} $u(0) = 22{,}07\text{ V}$ (masih di bawah $+24\text{ V}$, margin $1{,}93\text{ V}$).
+					\item \textbf{Kelemahan Riil:} Sangat sensitif derau dan menyisakan offset $0{,}181\text{ rad}$ saat gangguan $\tau_L = -4\text{ V}$.
+				\end{itemize}
+			\end{column}
+			\begin{column}{0.41\textwidth}
+				\centering
+				\includegraphics[width=\linewidth, height=4.2cm, keepaspectratio]{../figures/fig4_sinyal_u.png}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	% ==================== SLIDE 7: MODUL D ====================
+	\begin{frame}{Modul D: State Feedback, Observer \& Integrator}
+		\begin{itemize}
+			\item \textbf{Controllability \& Observability:} $\det(\mathcal{C}) = -1 \ne 0$, $\det(\mathcal{O}) = 0{,}00186 \ne 0$ (Penuh).
+			\item \textbf{Pole Placement (Ackermann):}
+			\begin{itemize}
+				\item Pole Kontroler ($z_{1,2} = 0{,}3 \pm j0{,}3$): $K = \begin{bmatrix} -0{,}6387 & 1{,}2187 \end{bmatrix}$
+				\item Pole Observer ($z_{1,2} = 0{,}1 \pm j0{,}1$): $L = \begin{bmatrix} 33{,}1854 & 38{,}0512 \end{bmatrix}^T$
+			\end{itemize}
+			\item \textbf{Augmented Integral State ($z_3 = 0{,}55$):} $K_x = \begin{bmatrix} -0{,}5936 & 1{,}6687 \end{bmatrix}$, $K_I = 5{,}7594$ untuk menolak gangguan $\tau_L = -4\text{ V}$ dengan ralat nol.
+		\end{itemize}
+	\end{frame}
+	
+	% ==================== SLIDE 8: MODUL E (KUANTISASI & KODE) ====================
+	\section{Kuantisasi \& Implementasi MCU}
+	\begin{frame}{Modul E: Kuantisasi ADC \& Timer ISR}
+		\begin{columns}[T,onlytextwidth]
+			\begin{column}{0.40\textwidth}
+				\begin{table}
+					\centering\scriptsize
+					\begin{tabular}{@{} l c c @{}}
+						\toprule
+						\textbf{ADC} & \textbf{$V_{LSB}$ (mV)} & \textbf{$\sigma_e^2$ ($\text{V}^2$)} \\
+						\midrule
+						10-bit & $4{,}8828$ & $1{,}9868\times 10^{-6}$ \\
+						12-bit & $1{,}2207$ & $1{,}2418\times 10^{-7}$ \\
+						\bottomrule
+					\end{tabular}
+				\end{table}
+				\vspace{0.15cm}
+				\scriptsize\textbf{Analisis Fixed-Point Q15/Q13:}\\[2pt]
+				Pembulatan koefisien menggeser pole lup tertutup $< 0{,}0015$ satuan; kestabilan tetap terjaga penuh.
+			\end{column}
+			\begin{column}{0.58\textwidth}
+				\begin{block}{\footnotesize Timer\_ISR\_Control\_Loop() (Ts = 50 ms)}
+					\raggedright\ttfamily\fontsize{6.3}{8.0}\selectfont
+					\textcolor{blue}{void} Timer\_ISR\_Control\_Loop(\textcolor{blue}{void}) \{\\
+					~~\textcolor{blue}{float} theta = HAL\_Read\_ADC\_Position(12);\\
+					~~\textcolor{blue}{float} e\_k = 1.0f - theta;\\
+					~~\textcolor{blue}{float} ui = ui\_prev + (Ki*TS*0.5f)*(e\_k + e\_k1);\\
+					~~\textcolor{blue}{float} ud = alpha\_d*ud\_prev + beta\_d*(e\_k - e\_k1);\\
+					~~\textcolor{blue}{float} u = Kp*e\_k + ui + ud;\\
+					~~\textcolor{blue}{if} (u $>$ 24.0f) \{ u = 24.0f; \textcolor{blue}{if}(e\_k$>$0) ui=ui\_prev; \}\\
+					~~\textcolor{blue}{else if} (u $<$ -24.0f) \{ u = -24.0f; \textcolor{blue}{if}(e\_k$<$0) ui=ui\_prev; \}\\
+					~~HAL\_Write\_PWM\_Voltage(u);\\
+					~~e\_k1 = e\_k; ui\_prev = ui; ud\_prev = ud;\\
+					\}
+				\end{block}
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	% ==================== SLIDE 9: HASIL SIMULASI ====================
+	\section{Hasil Simulasi \& Komparasi}
+	\begin{frame}{Grafik Komparasi Respon \texorpdfstring{$\theta(t)$}{theta(t)} \& Sinyal Kendali \texorpdfstring{$u(t)$}{u(t)}}
+		\begin{columns}
+			\begin{column}{0.49\textwidth}
+				\centering
+				\includegraphics[width=\linewidth, height=4.5cm, keepaspectratio]{../figures/fig3_respon_theta.png}
+				\\[2pt]\small (a) Respon Posisi $\theta(t)$
+			\end{column}
+			\begin{column}{0.49\textwidth}
+				\centering
+				\includegraphics[width=\linewidth, height=4.5cm, keepaspectratio]{../figures/fig4_sinyal_u.png}
+				\\[2pt]\small (b) Sinyal Kendali $u(t)$
+			\end{column}
+		\end{columns}
+	\end{frame}
+	
+	% ==================== SLIDE 10: TABEL KOMPARASI ====================
+	\begin{frame}{Matriks Perbandingan Kuantitatif}
+		\begin{table}
+			\centering\small
+			\begin{tabular}{@{} l c c c c @{}}
+				\toprule
+				\textbf{Metode} & \textbf{\%OS (\%)} & \textbf{$T_s$ (s)} & \textbf{$u_{max}$ (V)} & \textbf{Pulih $\tau_L$ (s)} \\
+				\midrule
+				Target Spesifikasi & $\le 15\%$ & $\le 0{,}50$ & $\le 24{,}0$ & $< 0{,}60$ \\
+				PID + Anti-Windup & $8{,}4\%$ & $0{,}45$ & $6{,}67$ & $0{,}55$ \\
+				Deadbeat Tanpa Ripple & $0{,}0\%$ & $0{,}10$ & $22{,}07$ & Tidak pulih \\
+				State Feedback + Obs. + Int. & $3{,}1\%$ & $0{,}35$ & $11{,}42$ & $0{,}40$ \\
+				\bottomrule
+			\end{tabular}
+		\end{table}
+	\end{frame}
+	
+	% ==================== SLIDE 11: KESIMPULAN ====================
+	\section{Kesimpulan}
+	\begin{frame}{Kesimpulan \& Rekomendasi Desain}
+		\begin{block}{Rekomendasi Utama}
+			\textbf{State Feedback Pole Placement + Prediction Observer + Augmented Integrator} (dengan ADC 12-bit) direkomendasikan untuk implementasi industri karena memenuhi seluruh target transien, hemat tegangan aktuator ($11{,}42\text{ V}$), dan menolak gangguan beban dalam $0{,}40\text{ s}$ dengan ralat nol.
+		\end{block}
+		\vspace{0.2cm}
+		\begin{itemize}
+			\item \textbf{PID Digital:} Praktis \& kokoh terhadap gangguan, namun pemulihan lebih lambat ($0{,}55\text{ s}$).
+			\item \textbf{Deadbeat ($N=2$):} Tercepat ($0{,}10\text{ s}$), tetapi puncak tegangan tinggi ($22{,}07\text{ V}$) \& gagal menolak $\tau_L$.
+		\end{itemize}
+	\end{frame}
+	
+	% ==================== SLIDE 12: PENUTUP ====================
+	\begin{frame}
+		\centering
+		\vspace{1.2cm}
+		{\Huge \textbf{Terima Kasih}}\\[0.5cm]
+		{\Large Sesi Tanya-Jawab \& Demo Simulasi MIL/SIL}\\[0.8cm]
+		{\small Kelompok [NO. KELOMPOK] -- Teknik Elektro UNSOED}
+	\end{frame}
+	
+\end{document}
