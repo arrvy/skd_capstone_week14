@@ -1,3 +1,5 @@
+#include <cstdio>
+#include <cmath>
 #include "digital_controller.h"
 
 // Instance Pengendali Global
@@ -8,12 +10,22 @@ volatile float g_theta_ref = 1.0f;      // Referensi sudut undak 1.0 rad
 volatile uint8_t g_active_mode = 0;     // 0: PID Anti-Windup, 1: State-Space Observer
 volatile uint8_t g_adc_resolution = 12; // Pilih 10 (10-bit) atau 12 (12-bit)
 
+// Variabel jembatan SIL (menghubungkan plant simulasi PC <-> HAL stub)
+static float g_sim_theta_true = 0.0f;
+static float g_sim_u_pwm      = 0.0f;
+
 // ============================================================================
 // ABSTRAKSI PERANGKAT KERAS (HAL / REGISTER LEVEL STUB UNTUK STM32 / ESP32)
 // ============================================================================
 float HAL_Read_ADC_Position(uint8_t bits) {
-    uint16_t raw_adc = 0;
     uint16_t max_counts = (bits == 10) ? 1023U : 4095U;
+
+    // Simulasi ADC dari posisi plant g_sim_theta_true (0-2 rad -> 0-5 V)
+    float clamped = g_sim_theta_true;
+    if (clamped < 0.0f) clamped = 0.0f;
+    if (clamped > THETA_MAX_RAD) clamped = THETA_MAX_RAD;
+
+    uint16_t raw_adc = (uint16_t)std::round((clamped / THETA_MAX_RAD) * (float)max_counts);
 
     // [HARDWARE TARGET]: Baca register data ADC (mis. ADC1->DR pada STM32F4)
     // raw_adc = (uint16_t)(ADC1->DR & max_counts);
@@ -28,6 +40,9 @@ void HAL_Write_PWM_Voltage(float u_volt) {
     // Batasi tegangan keluaran secara perangkat keras (+-24 V)
     if (u_volt > U_MAX_VOLT) u_volt = U_MAX_VOLT;
     if (u_volt < U_MIN_VOLT) u_volt = U_MIN_VOLT;
+
+    // Simpan tegangan keluaran untuk plant simulasi SIL
+    g_sim_u_pwm = u_volt;
 
     // Pemetaan tegangan (-24V s.d. +24V) ke Duty Cycle PWM (0% s.d. 100%, titik netral 50%)
     float duty_cycle = 0.5f + (u_volt / (2.0f * U_MAX_VOLT));
@@ -105,9 +120,10 @@ void StateSpace_Init(StateSpace_Ctrl_t *ss) {
     ss->C[0] = 0.02190387f;
     ss->C[1] = 0.02341344f;
 
-    ss->K_x[0] = -1.309000f;
-    ss->K_x[1] =  1.668700f;
-    ss->K_i    =  9.930000f;
+    // Gain sesuai hasil komputasi Ackermann MATLAB (z_ctrl = 0.3+-j0.3, z_int = 0.55)
+    ss->K_x[0] = -0.593578f;
+    ss->K_x[1] =  1.668731f;
+    ss->K_i    =  5.759388f;
 
     ss->L[0] = 33.185400f;
     ss->L[1] = 38.051200f;
@@ -183,4 +199,64 @@ extern "C" void Timer_ISR_Control_Loop(void) {
     HAL_Write_PWM_Voltage(u_control);
 
     // [HARDWARE TARGET]: Bersihkan flag interrupt timer (mis. TIM2->SR &= ~TIM_SR_UIF)
+}
+
+// ============================================================================
+// ENTRY POINT SIMULASI SOFTWARE-IN-THE-LOOP (SIL)
+// ============================================================================
+int main(void) {
+    constexpr int STEPS = 81; // t = 0.00 s s.d. 4.00 s (Ts = 0.05 s)
+
+    // Matriks plant diskrit G(z) untuk simulasi lup tertutup di PC
+    const float G11 = 0.0f,         G12 = 1.0f;
+    const float G21 = -0.81873075f, G22 = 1.81873075f;
+    const float C1  = 0.02190387f,  C2  = 0.02341344f;
+
+    float x_pid[2] = {0.0f, 0.0f};
+    float x_ss[2]  = {0.0f, 0.0f};
+
+    PID_Init(&pid_ctrl);
+    StateSpace_Init(&ss_ctrl);
+    g_theta_ref      = 1.0f;
+    g_adc_resolution = 12;
+
+    std::printf("=== SIL VERIFICATION: TKE223153 DIGITAL CONTROLLER (ADC 12-BIT) ===\n");
+    std::printf("t(s)  | PID_theta  PID_u(V) | SS_theta   SS_u(V)\n");
+    std::printf("--------------------------------------------------\n");
+
+    for (int k = 0; k < STEPS; ++k) {
+        float t     = k * TS_SEC;
+        float tau_L = (t >= 2.5f) ? -4.0f : 0.0f; // Gangguan beban di t = 2.5 s
+
+        // --- Mode 0: PID Digital + Clamping Anti-Windup ---
+        g_active_mode    = 0;
+        g_sim_theta_true = C1 * x_pid[0] + C2 * x_pid[1];
+        float y_pid      = g_sim_theta_true;
+        Timer_ISR_Control_Loop();
+        float u_pid      = g_sim_u_pwm;
+
+        float x1_next = G11 * x_pid[0] + G12 * x_pid[1];
+        float x2_next = G21 * x_pid[0] + G22 * x_pid[1] + (u_pid + tau_L);
+        x_pid[0] = x1_next;
+        x_pid[1] = x2_next;
+
+        // --- Mode 1: State Feedback + Prediction Observer + Integrator ---
+        g_active_mode    = 1;
+        g_sim_theta_true = C1 * x_ss[0] + C2 * x_ss[1];
+        float y_ss       = g_sim_theta_true;
+        Timer_ISR_Control_Loop();
+        float u_ss       = g_sim_u_pwm;
+
+        x1_next = G11 * x_ss[0] + G12 * x_ss[1];
+        x2_next = G21 * x_ss[0] + G22 * x_ss[1] + (u_ss + tau_L);
+        x_ss[0] = x1_next;
+        x_ss[1] = x2_next;
+
+        if (k % 5 == 0 || k == 1 || k == 2) {
+            std::printf("%5.2f | %9.4f %9.2f | %9.4f %9.2f\n",
+                        t, y_pid, u_pid, y_ss, u_ss);
+        }
+    }
+
+    return 0;
 }
