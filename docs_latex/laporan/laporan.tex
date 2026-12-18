@@ -18,6 +18,8 @@
 \usepackage{fancyhdr}
 \usepackage{titlesec}
 \usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta, positioning, calc}
 
 % ==================== PENGATURAN WARNA & LISTING KODE ====================
 \definecolor{codegreen}{rgb}{0,0.5,0}
@@ -61,15 +63,6 @@
 {\normalfont\large\bfseries\color{unsoedblue}}{\chaptertitlename\ \thechapter}{10pt}{\Large}
 \titlespacing*{\chapter}{0pt}{-20pt}{15pt}
 
-% Macro Placeholder khusus gambar yang belum dibuat manual (Logo & Diagram Blok)
-\newcommand{\imageplaceholder}[3]{
-	\begin{figure}[H]
-		\centering
-		\fbox{\parbox[c][#1][c]{0.88\textwidth}{\centering\color{gray}\small\textbf{[PLACEHOLDER GAMBAR]}\\[4pt] #2}}
-		\caption{#3}
-	\end{figure}
-}
-
 \begin{document}
 	\sloppy
 	
@@ -85,18 +78,16 @@
 		{\large \textbf{UJI KOMPARASI \& IMPLEMENTASI PENGENDALI DIGITAL\\PADA SERVOMOTOR INDUSTRI}}\\[0.4cm]
 		{\normalsize (Fokus Penilaian: CPMK-03 Perancangan \& CPMK-04 Implementasi Fisik)}\\[1.5cm]
 		
-		% Jika logo_unsoed.png sudah ada di docs_latex/figures/, ganti \fbox di bawah dengan:
-		% \includegraphics[width=4.2cm]{../figures/logo_unsoed.png}
-		\fbox{\parbox[c][4.2cm][c]{4.2cm}{\centering\color{gray}\small [PLACEHOLDER\\LOGO UNSOED\\../figures/logo\_unsoed.png]}}\\[1.5cm]
+		\includegraphics[width=4.2cm]{Logo_Unsoed.png}\\[1.5cm]
 		
-		\textbf{Disusun oleh: Kelompok [NO. KELOMPOK]}\\[0.5cm]
+		\textbf{Disusun oleh: Kelompok B}\\[0.5cm]
 		\begin{table}[H]
 			\centering
 			\begin{tabular}{@{} l c @{}}
-				{[Nama Lengkap Anggota 1]} & {[NIM: H1A0XXXXXX]} \\
-				{[Nama Lengkap Anggota 2]} & {[NIM: H1A0XXXXXX]} \\
-				{[Nama Lengkap Anggota 3]} & {[NIM: H1A0XXXXXX]} \\
-				{[Nama Lengkap Anggota 4]} & {[NIM: H1A0XXXXXX]} \\
+				{Najla Tsabitah} & {NIM: H1A024077} \\
+				{Nashr Ardy Wahyono} & {NIM: H1A024087} \\
+				{Oky Rinaldi Saputra} & {NIM: H1A024107} \\
+				{Riyan} & {NIM: H1A024148} \\
 			\end{tabular}
 		\end{table}
 		
@@ -132,8 +123,55 @@
 	\end{equation}
 	Sistem dikendalikan secara waktu-diskrit melalui konverter D/A penahan orde nol (ZOH) dengan periode pencuplikan presisi $T_s = 0{,}05\text{ detik}$ ($f_s = 20\text{ Hz}$).
 	
-	% Jika fig1_blok_sistem.png sudah dibuat di Draw.io/Visio dan ditaruh di figures/, ganti dengan \includegraphics
-	\imageplaceholder{4.2cm}{File: \texttt{../figures/fig1\_blok\_sistem.png}\\Diagram blok lup tertutup digital: $r(k) \rightarrow D(z) \rightarrow \text{Saturasi} (\pm 24\text{ V}) \rightarrow \text{ZOH} \rightarrow G(s) \rightarrow \text{ADC (10/12-bit)} \rightarrow \theta(k)$ dengan gangguan torsi $\tau_L = -4\text{ V}$ pada $t=2{,}5\text{ s}$.}{Diagram blok sistem kendali digital servomotor industri.}
+	\begin{figure}[H]
+		\centering
+		\resizebox{\textwidth}{!}{%
+			\begin{tikzpicture}[
+				auto,
+				node distance=0.85cm,
+				>=Stealth,
+				block/.style={draw=unsoedblue, thick, fill=blue!4, rectangle, minimum height=1.15cm, minimum width=1.65cm, align=center, font=\small},
+				sum/.style={draw=unsoedblue, thick, fill=white, circle, minimum size=0.6cm, inner sep=0pt, font=\scriptsize},
+				line/.style={draw, thick, ->}
+				]
+				% Nodes Jalur Maju
+				\node (input) {\small $r(k)$};
+				\node[sum, right=0.75cm of input] (sum1) {};
+				\node[block, right=0.75cm of sum1] (ctrl) {Pengendali\\$D(z)$};
+				\node[block, right=0.75cm of ctrl] (sat) {Saturasi\\$\pm 24\text{ V}$};
+				\node[block, right=0.75cm of sat] (zoh) {ZOH\\$\dfrac{1-e^{-sT_s}}{s}$};
+				\node[sum, right=0.75cm of zoh] (sum2) {};
+				\node[above=0.75cm of sum2, align=center, font=\scriptsize] (dist) {Gangguan Beban\\$\tau_L = -4{,}0\text{ V}$ ($t \ge 2{,}5\text{ s}$)};
+				\node[block, right=0.75cm of sum2] (plant) {Servomotor\\$G(s)=\dfrac{20}{s(s+4)}$};
+				\node[right=1.1cm of plant] (output) {\small $\theta(t)$};
+				
+				% Nodes Jalur Umpan Balik
+				\node[block, below=1.15cm of $(zoh)!0.5!(sat)$] (adc) {ADC Kuantisasi\\(10 / 12-bit)};
+				
+				% Koneksi Jalur Maju
+				\draw[line] (input) -- (sum1) node[pos=0.8, above, font=\scriptsize] {$+$};
+				\draw[line] (sum1) -- node[above, font=\scriptsize] {$e(k)$} (ctrl);
+				\draw[line] (ctrl) -- node[above, font=\scriptsize] {$u(k)$} (sat);
+				\draw[line] (sat) -- (zoh);
+				\draw[line] (zoh) -- node[above, font=\scriptsize] {$v_a(t)$} (sum2) node[pos=0.8, above, font=\scriptsize] {$+$};
+				\draw[line] (dist) -- (sum2) node[pos=0.85, right, font=\scriptsize] {$+$};
+				\draw[line] (sum2) -- (plant);
+				\draw[line] (plant) -- (output);
+				
+				% Koneksi Umpan Balik
+				\coordinate (tap) at ($(plant.east)!0.45!(output.west)$);
+				\fill (tap) circle (1.8pt);
+				\draw[line] (tap) |- (adc.east);
+				\draw[line] (adc.west) -| (sum1.south) node[pos=0.88, left, font=\scriptsize] {$-$} node[pos=0.35, above, font=\scriptsize] {$\theta(k)$};
+				
+				% Batas Domain Diskrit vs Kontinu
+				\draw[dashed, gray, thick] ($(zoh.west)+(-0.22, 1.35)$) -- ($(zoh.west)+(-0.22, -2.35)$);
+				\node[above, font=\scriptsize\bfseries, color=gray!85!black] at ($(ctrl.north)+(0,0.45)$) {Domain Diskrit ($T_s = 0{,}05\text{ s}$)};
+				\node[above, font=\scriptsize\bfseries, color=gray!85!black] at ($(plant.north)+(-0.4,0.45)$) {Domain Kontinu};
+			\end{tikzpicture}%
+		}
+		\caption{Diagram blok sistem kendali digital servomotor industri.}
+	\end{figure}
 	
 	\section{Batasan Fisik \& Spesifikasi Performansi}
 	Batasan fisik aktuator dan sensor yang berlaku pada sistem meliputi:
@@ -415,10 +453,10 @@
 			\toprule
 			\textbf{No} & \textbf{Nama Anggota} & \textbf{NIM} & \textbf{\%} & \textbf{Rincian Modul Kerja Utama} \\
 			\midrule
-			1 & {[Nama 1]} & {[NIM 1]} & 25\% & Modul A (Pemodelan) \& Modul B (PID Digital) \\
-			2 & {[Nama 2]} & {[NIM 2]} & 25\% & Modul C (Deadbeat Control) \& Modul D (Observer) \\
-			3 & {[Nama 3]} & {[NIM 3]} & 25\% & Modul E (Kuantisasi ADC \& Pemrograman C/C++) \\
-			4 & {[Nama 4]} & {[NIM 4]} & 25\% & Simulasi Komparatif Octave \& Penyusunan Laporan \\
+			1 & Najla Tsabitah & H1A024077 & 25\% & Modul A (Pemodelan) \& Modul B (PID Digital) \\
+			2 & Nashr Ardy Wahyono & H1A024087 & 25\% & Modul C (Deadbeat Control) \& Modul D (Observer) \\
+			3 & Oky Rinaldi Saputra & H1A024107 & 25\% & Modul E (Kuantisasi ADC \& Pemrograman C/C++) \\
+			4 & Riyan & H1A024148 & 25\% & Simulasi Komparatif Octave \& Penyusunan Laporan \\
 			\bottomrule
 		\end{tabular}
 	\end{table}
